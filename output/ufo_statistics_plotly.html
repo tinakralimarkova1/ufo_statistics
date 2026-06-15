@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UFO Sightings Plotly Dashboard</title>
+  <script src="plotly.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #111827;
+      --muted: #475569;
+      --line: #dbe3ef;
+      --panel: #ffffff;
+      --page: #f7f9fc;
+      --accent: #1e3a8a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--page);
+      color: var(--ink);
+    }
+
+    main {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 36px 0 48px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.12;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.5;
+      max-width: 840px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin: 24px 0;
+    }
+
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      min-height: 112px;
+    }
+
+    .metric small {
+      display: block;
+      color: var(--muted);
+      line-height: 1.35;
+      min-height: 38px;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 24px;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .chart-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .chart {
+      width: 100%;
+      height: 520px;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin: 10px 0 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th,
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+
+    th {
+      background: #eaf2ff;
+      color: #1e3a8a;
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    @media (max-width: 900px) {
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .chart {
+        height: 460px;
+      }
+
+      table {
+        display: block;
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>UFO Sightings, 1947-1976</h1>
+      <p class="subtitle">Interactive Plotly.js dashboard built from the annual total columns in the source CSV. Hover for exact values, drag to zoom, double-click to reset, and click legend names to hide or show a series.</p>
+    </header>
+
+    <section class="metrics" id="metrics" aria-label="Peak values"></section>
+
+    <section class="chart-panel">
+      <div id="usa-chart" class="chart" role="img" aria-label="USA UFO sightings by source"></div>
+      <p class="note">The USA chart compares Project Blue Book, NUFORC, and the computed USA total available in the sheet.</p>
+    </section>
+
+    <section class="chart-panel">
+      <div id="country-chart" class="chart" role="img" aria-label="Country UFO sightings totals"></div>
+      <p class="note">Blank source cells are plotted as gaps, so Great Britain and Germany only appear in years where values exist.</p>
+    </section>
+
+    <section class="chart-panel">
+      <div id="peak-chart" class="chart" role="img" aria-label="Peak year by UFO sighting series"></div>
+      <p class="note">This bar chart summarizes the highest yearly count for each series.</p>
+    </section>
+
+    <table id="data-table" aria-label="Cleaned chart data"></table>
+  </main>
+
+  <script>
+    const years = [1947, 1948, 1949, 1950, 1951, 1952, 1953, 1954, 1955, 1956, 1957, 1958, 1959, 1960, 1961, 1962, 1963, 1964, 1965, 1966, 1967, 1968, 1969, 1970, 1971, 1972, 1973, 1974, 1975, 1976];
+    const series = [{"name": "Project Blue Book", "color": "#2563eb", "values": [122, 156, 186, 210, 169, 1501, 509, 487, 545, 670, 1006, 627, 390, 557, 591, 474, 399, 562, 887, 1112, 937, 375, 146, null, null, null, null, null, null, null]}, {"name": "NUFORC", "color": "#16a34a", "values": [50, 14, 23, 41, 29, 66, 43, 68, 50, 62, 91, 68, 67, 90, 64, 89, 104, 121, 232, 257, 254, 284, 202, 207, 154, 221, 303, 348, 401, 367]}, {"name": "USA sum", "color": "#111827", "values": [172, 170, 209, 251, 198, 1567, 552, 555, 595, 732, 1097, 695, 457, 647, 655, 563, 503, 683, 1119, 1369, 1191, 659, 348, 207, 154, 221, 303, 348, 401, 367]}, {"name": "Great Britain official sightings", "color": "#dc2626", "values": [null, null, null, null, null, null, null, null, null, null, null, null, 22, 31, 71, 46, 51, 74, 56, 95, 362, 280, 228, 181, 379, 201, null, null, null, null]}, {"name": "Germany sum", "color": "#f59e0b", "values": [86, 141, 125, 150, 91, 40, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}];
+    const highlights = [{"series": "Project Blue Book", "peakYear": 1952, "peakValue": 1501, "yearsWithData": 23, "color": "#2563eb"}, {"series": "NUFORC", "peakYear": 1975, "peakValue": 401, "yearsWithData": 30, "color": "#16a34a"}, {"series": "USA sum", "peakYear": 1952, "peakValue": 1567, "yearsWithData": 30, "color": "#111827"}, {"series": "Great Britain official sightings", "peakYear": 1971, "peakValue": 379, "yearsWithData": 14, "color": "#dc2626"}, {"series": "Germany sum", "peakYear": 1950, "peakValue": 150, "yearsWithData": 6, "color": "#f59e0b"}];
+    const gridColor = "#dbe3ef";
+    const axisColor = "#475569";
+
+    function formatNumber(value) {
+      return value == null ? "" : value.toLocaleString("en-US");
+    }
+
+    function makeTrace(item) {
+      return {
+        x: years,
+        y: item.values,
+        name: item.name,
+        type: "scatter",
+        mode: "lines+markers",
+        connectgaps: false,
+        line: { color: item.color, width: 3 },
+        marker: { color: item.color, size: 7, line: { color: "#ffffff", width: 1 } },
+        hovertemplate: "<b>%{fullData.name}</b><br>Year: %{x}<br>Sightings: %{y:,}<extra></extra>"
+      };
+    }
+
+    function layout(title, yTitle) {
+      return {
+        title: { text: title, x: 0, xanchor: "left", font: { size: 22, color: "#111827" } },
+        paper_bgcolor: "#ffffff",
+        plot_bgcolor: "#ffffff",
+        margin: { l: 64, r: 24, t: 62, b: 72 },
+        hovermode: "x unified",
+        legend: { orientation: "h", y: -0.18, x: 0, font: { size: 13 } },
+        xaxis: {
+          title: "Year",
+          tickmode: "array",
+          tickvals: [1947, 1952, 1957, 1962, 1967, 1972, 1976],
+          gridcolor: gridColor,
+          linecolor: axisColor,
+          rangeselector: {
+            buttons: [
+              { count: 5, label: "5y", step: "year", stepmode: "backward" },
+              { count: 10, label: "10y", step: "year", stepmode: "backward" },
+              { step: "all", label: "All" }
+            ]
+          },
+          rangeslider: { visible: true, thickness: 0.08 }
+        },
+        yaxis: {
+          title: yTitle,
+          rangemode: "tozero",
+          tickformat: ",",
+          gridcolor: gridColor,
+          linecolor: axisColor
+        }
+      };
+    }
+
+    const config = {
+      responsive: true,
+      displaylogo: false,
+      modeBarButtonsToRemove: ["lasso2d", "select2d"]
+    };
+
+    Plotly.newPlot(
+      "usa-chart",
+      series.filter(item => ["Project Blue Book", "NUFORC", "USA sum"].includes(item.name)).map(makeTrace),
+      layout("USA Sightings by Source", "Sightings"),
+      config
+    );
+
+    Plotly.newPlot(
+      "country-chart",
+      series.filter(item => ["USA sum", "Great Britain official sightings", "Germany sum"].includes(item.name)).map(makeTrace),
+      layout("Sightings by Country Dataset", "Sightings"),
+      config
+    );
+
+    Plotly.newPlot(
+      "peak-chart",
+      [{
+        x: highlights.map(item => item.series),
+        y: highlights.map(item => item.peakValue),
+        customdata: highlights.map(item => item.peakYear),
+        type: "bar",
+        marker: { color: highlights.map(item => item.color) },
+        hovertemplate: "<b>%{x}</b><br>Peak year: %{customdata}<br>Peak sightings: %{y:,}<extra></extra>"
+      }],
+      {
+        title: { text: "Peak Sightings by Series", x: 0, xanchor: "left", font: { size: 22, color: "#111827" } },
+        paper_bgcolor: "#ffffff",
+        plot_bgcolor: "#ffffff",
+        margin: { l: 64, r: 24, t: 62, b: 120 },
+        xaxis: { tickangle: -20, gridcolor: gridColor, linecolor: axisColor },
+        yaxis: { title: "Peak sightings", rangemode: "tozero", tickformat: ",", gridcolor: gridColor, linecolor: axisColor }
+      },
+      config
+    );
+
+    document.getElementById("metrics").innerHTML = highlights.map(item => `
+      <article class="metric" style="border-top: 4px solid ${item.color}">
+        <small>${item.series}</small>
+        <strong>${formatNumber(item.peakValue)}</strong>
+        <span>Peak in ${item.peakYear}; ${item.yearsWithData} years with data</span>
+      </article>
+    `).join("");
+
+    const headers = ["Year", ...series.map(item => item.name)];
+    const rows = years.map((year, yearIndex) => [
+      year,
+      ...series.map(item => item.values[yearIndex])
+    ]);
+    document.getElementById("data-table").innerHTML = `
+      <thead><tr>${headers.map(header => `<th>${header}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map(row => `<tr>${row.map(value => `<td>${formatNumber(value)}</td>`).join("")}</tr>`).join("")}</tbody>
+    `;
+  </script>
+</body>
+</html>
